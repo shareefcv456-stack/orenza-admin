@@ -80,7 +80,7 @@ export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank
       <li key={i.id}>
         <button className="row" aria-pressed={i.id === draft?.id} onClick={() => open(i)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {i.image ? <img src={String(i.image)} alt="" /> : <span className="noimg" />}
+          {i.image || i.mobileImage ? <img src={String(i.image || i.mobileImage)} alt="" /> : <span className="noimg" />}
           <span><b>{nameOf(i)}</b>{note && <small>{[note(i), !i.published && 'Hidden'].filter(Boolean).join(' · ')}</small>}</span>
         </button>
         {!nameKey && <button className={i.published ? 'toggle on' : 'toggle'} aria-label={`${nameOf(i)}: ${i.published ? 'Visible' : 'Hidden'}`} disabled={busy} onClick={() => toggle(i)}>{i.published ? 'Visible' : 'Hidden'}</button>}
@@ -109,7 +109,7 @@ export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank
             <form onSubmit={save} key={draft.id ?? 'new'}>
               {fieldsFor(draft).map((f) => (
                 <Field key={f.key} def={f} value={draft[f.key]} error={error?.fields[f.key]}
-                  onChange={(v) => { setDraft((d) => d && { ...d, [f.key]: v, ...(f.key === 'image' && { imageAlt: '' }) }); setDirty(true); setStatus('') }} />
+                  onChange={(v) => { setDraft((d) => d && { ...d, [f.key]: v, ...(['image', 'desktopImage'].includes(f.key) && { imageAlt: '' }) }); setDirty(true); setStatus('') }} />
               ))}
               <div className="bar">
                 <button disabled={busy || !dirty}>Save</button>
