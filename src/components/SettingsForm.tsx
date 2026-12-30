@@ -24,7 +24,7 @@ export function SettingsForm({ group }: { group: string }) {
       const saved = await api<Record<string, string>>('settings', 'PUT', edits)
       setFields((all) => all.map((f) => ({ ...f, value: saved[f.key] })))
       setEdits({})
-      setStatus('Saved. The site is updated.')
+      setStatus('Saved. The site shows it within a minute.')
     } catch (err) {
       setError(err as ApiError)
       const first = Object.keys((err as ApiError).fields)[0]

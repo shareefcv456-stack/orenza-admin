@@ -22,7 +22,8 @@ export default function Login() {
       <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>
       {error && <p role="alert" className="error">{error}</p>}
-      <button disabled={busy}>Sign in</button>
+      <button disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
+      {busy && <p className="hint" role="status">This can take a minute while the server starts.</p>}
     </form>
   )
 }

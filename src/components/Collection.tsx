@@ -47,7 +47,7 @@ export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank
     e.preventDefault()
     if (!draft) return
     const { id, ...body } = draft
-    run(() => api<Item>(id ? `${path}/${id}` : path, id ? 'PUT' : 'POST', body), 'Saved. The site is updated.')
+    run(() => api<Item>(id ? `${path}/${id}` : path, id ? 'PUT' : 'POST', body), 'Saved. The site shows it within a minute.')
   }
   // Order is saved at once and leaves an open draft alone.
   async function move(group: Item[], from: number, by: 1 | -1) {
@@ -95,6 +95,7 @@ export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank
         <div className="list">
           {aside}
           {sections[0]}
+          {!items && !error && <p className="hint" role="status">Loading. The first load can take a minute while the server starts.</p>}
           {items?.length === 0 && <p className="hint">Nothing here yet. Add your first {noun}.</p>}
           {sections.length > 1 && <details><summary>Other page sections</summary>{sections.slice(1)}</details>}
         </div>
