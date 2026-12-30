@@ -6,14 +6,14 @@ import { useLeaveGuard } from './useLeaveGuard'
 
 type Item = Record<string, Value> & { id?: number }
 type Props = {
-  path: 'banners' | 'products'; title: string; intro: string; noun: string; nameKey: string
-  fieldsFor: (i: Item) => FieldDef[]; blank: Item; note: (i: Item) => string
-  /** The first group is the main list. Later groups are fixed page sections: folded away, and never deleted. */
-  groupKey?: string; groups?: [string, string][]; aside?: React.ReactNode
+  path: 'banners' | 'products'; title: string; intro: string; noun: string
+  fieldsFor: (i: Item) => FieldDef[]; blank: Item
+  /** Without a nameKey, rows are numbered and get a Visible/Hidden switch, and rows are hidden rather than deleted. */
+  nameKey?: string; note?: (i: Item) => string; only?: (i: Item) => boolean; aside?: React.ReactNode
 }
 
 /** List and form for one CMS collection. */
-export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank, note, groupKey, groups = [['', '']], aside }: Props) {
+export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank, note, only = () => true, aside }: Props) {
   const [items, setItems] = useState<Item[]>()
   const [draft, setDraft] = useState<Item>()
   const [dirty, setDirty] = useState(false)
@@ -49,44 +49,50 @@ export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank
     const { id, ...body } = draft
     run(() => api<Item>(id ? `${path}/${id}` : path, id ? 'PUT' : 'POST', body), 'Saved. The site shows it within a minute.')
   }
-  // Order is saved at once and leaves an open draft alone.
-  async function move(group: Item[], from: number, by: 1 | -1) {
-    const next = [...group]
+  // Order and visibility are saved at once and leave other unsaved changes alone.
+  async function move(from: number, by: 1 | -1) {
+    const next = [...shown]
     next.splice(from + by, 0, ...next.splice(from, 1))
-    const ids = groups.flatMap(([g]) => (group === shown.get(g) ? next : shown.get(g)!)).map((i) => i.id)
-    setBusy(true)
-    try { setItems(await api<Item[]>(`${path}/order`, 'PUT', ids)); setStatus('Order saved.') } catch (e) { setError(e as ApiError) }
+    quick(async () => setItems(await api<Item[]>(`${path}/order`, 'PUT', next.map((i) => i.id))), 'Order saved.')
+  }
+  function toggle({ id, ...body }: Item) {
+    const published = !body.published
+    quick(async () => {
+      await api(`${path}/${id}`, 'PUT', { ...body, published })
+      setDraft((d) => (d?.id === id ? { ...d, published } : d))
+      await load()
+    }, published ? 'Now visible on the site.' : 'Now hidden from the site.')
+  }
+  async function quick(action: () => Promise<void>, done: string) {
+    setBusy(true); setError(undefined)
+    try { await action(); setStatus(done) } catch (e) { setError(e as ApiError) }
     setBusy(false)
   }
-  const shown = new Map(groups.map(([g]) => [g, (items ?? []).filter((i) => !groupKey || i[groupKey] === g)]))
+  const shown = (items ?? []).filter(only)
+  const nameOf = (i: Item) => (nameKey ? String(i[nameKey]) : `Slide ${shown.findIndex((s) => s.id === i.id) + 1}`)
   const remove = () => {
-    if (!draft || !confirm(`Delete "${draft[nameKey]}"? This cannot be undone.`)) return
+    if (!draft || !confirm(`Delete "${nameOf(draft)}"? This cannot be undone.`)) return
     run(async () => { await api(`${path}/${draft.id}`, 'DELETE'); return undefined }, 'Deleted.')
   }
 
-  const sections = groups.map(([g, label]) => {
-    const group = shown.get(g)!
-    return group.length > 0 && (
-      <section key={g}>
-        {label && <h2>{label}</h2>}
-        <ul>{group.map((i, n) => (
-          <li key={i.id}>
-            <button className="row" aria-pressed={i.id === draft?.id} onClick={() => open(i)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {i.image ? <img src={String(i.image)} alt="" /> : <span className="noimg" />}
-              <span><b>{String(i[nameKey])}</b><small>{[note(i), !i.published && 'Hidden'].filter(Boolean).join(' · ')}</small></span>
-            </button>
-            {group.length > 1 && (
-              <span className="move">
-                <button aria-label={`Move ${i[nameKey]} up`} disabled={busy || n === 0} onClick={() => move(group, n, -1)}>↑</button>
-                <button aria-label={`Move ${i[nameKey]} down`} disabled={busy || n === group.length - 1} onClick={() => move(group, n, 1)}>↓</button>
-              </span>
-            )}
-          </li>
-        ))}</ul>
-      </section>
-    )
-  })
+  const list = (
+    <ul>{shown.map((i, n) => (
+      <li key={i.id}>
+        <button className="row" aria-pressed={i.id === draft?.id} onClick={() => open(i)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {i.image ? <img src={String(i.image)} alt="" /> : <span className="noimg" />}
+          <span><b>{nameOf(i)}</b>{note && <small>{[note(i), !i.published && 'Hidden'].filter(Boolean).join(' · ')}</small>}</span>
+        </button>
+        {!nameKey && <button className={i.published ? 'toggle on' : 'toggle'} aria-label={`${nameOf(i)}: ${i.published ? 'Visible' : 'Hidden'}`} disabled={busy} onClick={() => toggle(i)}>{i.published ? 'Visible' : 'Hidden'}</button>}
+        {shown.length > 1 && (
+          <span className="move">
+            <button aria-label={`Move ${nameOf(i)} up`} disabled={busy || n === 0} onClick={() => move(n, -1)}>↑</button>
+            <button aria-label={`Move ${nameOf(i)} down`} disabled={busy || n === shown.length - 1} onClick={() => move(n, 1)}>↓</button>
+          </span>
+        )}
+      </li>
+    ))}</ul>
+  )
 
   return (
     <>
@@ -94,21 +100,20 @@ export function Collection({ path, title, intro, noun, nameKey, fieldsFor, blank
       <div className="columns">
         <div className="list">
           {aside}
-          {sections[0]}
+          {shown.length > 0 && list}
           {!items && !error && <p className="hint" role="status">Loading. The first load can take a minute while the server starts.</p>}
-          {items?.length === 0 && <p className="hint">Nothing here yet. Add your first {noun}.</p>}
-          {sections.length > 1 && <details><summary>Other page sections</summary>{sections.slice(1)}</details>}
+          {items && shown.length === 0 && <p className="hint">Nothing here yet. Add your first {noun}.</p>}
         </div>
         <div>
           {draft ? (
             <form onSubmit={save} key={draft.id ?? 'new'}>
               {fieldsFor(draft).map((f) => (
                 <Field key={f.key} def={f} value={draft[f.key]} error={error?.fields[f.key]}
-                  onChange={(v) => { setDraft((d) => d && { ...d, [f.key]: v, ...(f.type === 'image' && { imageAlt: '' }) }); setDirty(true); setStatus('') }} />
+                  onChange={(v) => { setDraft((d) => d && { ...d, [f.key]: v, ...(f.key === 'image' && { imageAlt: '' }) }); setDirty(true); setStatus('') }} />
               ))}
               <div className="bar">
                 <button disabled={busy || !dirty}>Save</button>
-                {draft.id && !(groupKey && draft[groupKey] !== groups[0][0]) && <button type="button" className="plain" disabled={busy} onClick={remove}>Delete</button>}
+                {draft.id && nameKey && <button type="button" className="plain" disabled={busy} onClick={remove}>Delete</button>}
                 <span role="status">{status}</span>{error && <span role="alert" className="error">{error.message}</span>}
               </div>
             </form>

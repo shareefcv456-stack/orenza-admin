@@ -19,8 +19,12 @@ button.plain { padding-inline: 4px; background: none; color: var(--ink); font-we
 .list, .list ul { display: grid; gap: 6px; }
 .list { gap: 22px; }
 .list ul { list-style: none; padding: 0; }
-.list h2 { font-size: 1rem; margin-bottom: 8px; }
-.list li { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.list li { display: flex; gap: 4px; }
+.list .row { flex: 1; }
+.toggle { width: 84px; padding: 0; background: var(--surface); color: var(--muted); font-size: .9rem; font-weight: 500; }
+.toggle.on { color: var(--ink); }
+.toggle.on::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--rust); }
+.toggle:hover:not(:disabled) { background: #2b2b31; }
 .move { display: grid; gap: 4px; }
 .move button { min-height: 32px; width: 40px; height: 100%; padding: 0; background: var(--surface); color: var(--ink); }
 .move button:disabled { color: #66666d; }
@@ -57,9 +61,6 @@ legend { font-size: 1.25rem; padding: 0 0 14px; }
 .list fieldset { padding: 0; gap: 10px; }
 .list .field input { background: var(--bg); }
 .list .bar { position: static; background: none; padding-bottom: 0; }
-details > summary { padding: 11px 0; cursor: pointer; color: var(--muted); }
-details[open] > summary { margin-bottom: 8px; }
-details section + section { margin-top: 16px; }
 /* Slider settings: one compact row above the slides */
 .slider fieldset { grid-template-columns: 1fr 124px; align-items: start; }
 .slider legend { font-size: 1rem; padding-bottom: 6px; }
